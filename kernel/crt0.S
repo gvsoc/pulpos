@@ -16,11 +16,12 @@ _start:
     // application stack. Done here, before the first frame, so nothing has been
     // pushed yet. Inline rather than through gvsoc.h since this is assembly.
     li    a0, 0x11B
+    .option push
     .option norvc
     slli  zero, zero, 0x1f
     ebreak
     srai  zero, zero, 0x7
-    .option rvc
+    .option pop
 #endif
 
     // Stack initialization. After the call above, so that the stack pointer is

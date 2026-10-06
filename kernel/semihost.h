@@ -65,11 +65,12 @@ static inline long __pi_libc_semihost(long n, long _a1)
     register long a1 asm("a1") = _a1;
 
     // riscv magic values for semihosting
-    asm volatile(".option norvc;\t\n"
+    asm volatile(".option push;\t\n"
+                ".option norvc;\t\n"
                 "slli    zero,zero,0x1f\t\n"
                 "ebreak\t\n"
                 "srai    zero,zero,0x7\t\n"
-                ".option rvc;\t\n"
+                ".option pop;\t\n"
                 : "+r"(a0)
                 : "r"(a1));
 
