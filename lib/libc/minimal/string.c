@@ -193,6 +193,20 @@ char *strchr(const char *s, int c)
     return (*s == tmp) ? (char *) s : NULL;
 }
 
+/* Compilers can turn a strchr on a constant string into a memchr */
+void *memchr(const void *s, int c, size_t n)
+{
+    const unsigned char *p = s;
+
+    for (; n != 0; n--, p++)
+    {
+        if (*p == (unsigned char) c)
+            return (void *) p;
+    }
+
+    return NULL;
+}
+
 
 
 size_t strcspn( const char * s1, const char * s2 )
