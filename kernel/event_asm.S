@@ -18,25 +18,25 @@ __pi_thread_sleep:
     sw      s0, 0(sp)
     sw      s1, 8(sp)
     sw      ra, 4(sp)
-    lw      s1, PI_CORE_LOCAL_ACCESS(__pi_thread_current)
+    PI_CORE_LOCAL_LOAD(lw, s1, __pi_thread_current)
 
     // The current thread may have notified events before leaving, like the one of a thread
     // exiting. Execute their callbacks now, as they may make another thread ready, which
     // would otherwise wait for the next interrupt.
 __pi_thread_sleep_callbacks:
-    lw      a0, PI_CORE_LOCAL_ACCESS(__pi_evt_ready_first)
+    PI_CORE_LOCAL_LOAD(lw, a0, __pi_evt_ready_first)
     beqz    a0, __pi_thread_sleep_no_callbacks
 
     la      ra, __pi_thread_sleep_callbacks
     lw      t5, PI_EVT_T_NEXT(a0)
     lw      t6, PI_EVT_T_CALLBACK(a0)
-    sw      t5, PI_CORE_LOCAL_ACCESS(__pi_evt_ready_first)
+    PI_CORE_LOCAL_STORE(sw, t5, __pi_evt_ready_first, t4)
 
     jr      t6
 
 __pi_thread_sleep_no_callbacks:
     // Switch to a thread which became ready, otherwise sleep
-    lw      t3, PI_CORE_LOCAL_ACCESS(__pi_thread_ready)
+    PI_CORE_LOCAL_LOAD(lw, t3, __pi_thread_ready)
     beqz    t3, __pi_thread_sleep_start
     jal     ra, __pi_thread_switch_to_next
     j       __pi_thread_handle_work_items
@@ -71,13 +71,13 @@ __pi_evt_sig_wait:
     // Execute work-items
 __pi_thread_handle_work_items:
     // Execute first all pending event callbacks
-    lw      a0, PI_CORE_LOCAL_ACCESS(__pi_evt_ready_first)
+    PI_CORE_LOCAL_LOAD(lw, a0, __pi_evt_ready_first)
     beqz    a0, __pi_thread_handle_work_items_no_callbacks
 
     la     ra, __pi_thread_handle_work_items
     lw     t5, PI_EVT_T_NEXT(a0)
     lw     t6, PI_EVT_T_CALLBACK(a0)
-    sw     t5, PI_CORE_LOCAL_ACCESS(__pi_evt_ready_first)
+    PI_CORE_LOCAL_STORE(sw, t5, __pi_evt_ready_first, t4)
 
     jr     t6
 
@@ -98,7 +98,7 @@ __pi_thread_handle_work_items_no_callbacks:
     sb      x0, PI_THREAD_T_READY(s1)
 
     // If there is any thready ready, switch to it instead of going to sleep
-    lw      t3, PI_CORE_LOCAL_ACCESS(__pi_thread_ready)
+    PI_CORE_LOCAL_LOAD(lw, t3, __pi_thread_ready)
     bnez    t3, __pi_evt_sig_wait_switch_thread
 
 
@@ -107,7 +107,7 @@ __pi_thread_handle_work_items_no_callbacks:
     // Now go to sleep
 __pi_thread_sleep_start:
     // Mark the current thread as not running anymore
-    sw      x0, PI_CORE_LOCAL_ACCESS(__pi_thread_current_running)
+    PI_CORE_LOCAL_STORE(sw, x0, __pi_thread_current_running, t3)
 
     // Switch to fast handlers
     la      t3, __pi_fast_irq_vector_base

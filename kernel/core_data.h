@@ -76,9 +76,20 @@ static inline __attribute__((always_inline)) void __pi_kernel_unlock_irq(int irq
 #endif
 
 // Assembly access to a per-core variable. With a single core, it is a variable of the tiny
-// section, reached in one access.
+// section, reached in one access, unless the chip has no memory in the first 2 KB
+// (CONFIG_NO_TINY): it is then a normal variable, reached through its address.
+// PI_CORE_LOCAL_LOAD(op, rd, var) loads it into rd, PI_CORE_LOCAL_STORE(op, rs, var, tmp) stores
+// rs into it, tmp being a scratch register.
 #if CONFIG_KERNEL_NB_CORES > 1
 #define PI_CORE_LOCAL_ACCESS(var)       %tprel_lo(var)(tp)
-#else
+#elif !defined(CONFIG_NO_TINY)
 #define PI_CORE_LOCAL_ACCESS(var)       %tiny(var)(x0)
+#endif
+
+#if defined(PI_CORE_LOCAL_ACCESS)
+#define PI_CORE_LOCAL_LOAD(op, rd, var)         op rd, PI_CORE_LOCAL_ACCESS(var)
+#define PI_CORE_LOCAL_STORE(op, rs, var, tmp)   op rs, PI_CORE_LOCAL_ACCESS(var)
+#else
+#define PI_CORE_LOCAL_LOAD(op, rd, var)         lui rd, %hi(var); op rd, %lo(var)(rd)
+#define PI_CORE_LOCAL_STORE(op, rs, var, tmp)   lui tmp, %hi(var); op rs, %lo(var)(tmp)
 #endif
