@@ -50,6 +50,10 @@ typedef struct pi_ram_evt_s
 typedef struct pi_ram_api_s
 {
     int  (*open) (pi_device_t *device);
+    // Open without blocking: event is notified, with status 0 on success and
+    // -1 on failure, once the RAM can be used. Called with interrupts
+    // disabled. NULL for a RAM whose open does not wait.
+    void (*open_async)(pi_device_t *device, pi_evt_t *event);
     void (*close)(pi_device_t *device);
     int  (*alloc)(pi_device_t *device, uint32_t *addr, uint32_t size);
     int  (*free) (pi_device_t *device, uint32_t addr, uint32_t size);
@@ -87,6 +91,33 @@ struct pi_ram_conf
 ALWAYS_INLINE int pi_ram_open(pi_device_t *device)
 {
     return ((pi_ram_api_t *)device)->open(device);
+}
+
+
+/** @brief Open a RAM device asynchronously.
+ *
+ * This function is equivalent to pi_ram_open() but returns at once. The event
+ * is notified, with status 0 on success and -1 on error (pi_evt_status_get),
+ * once the RAM can be used. A RAM which has to be brought up (e.g. the el1
+ * ApSRAM on the RTL) does it from interrupts, leaving the core free meanwhile.
+ *
+ * @param device  Device handle.
+ * @param event   Event notified once the RAM is opened.
+ */
+ALWAYS_INLINE void pi_ram_open_async(pi_device_t *device, pi_evt_t *event)
+{
+    pi_ram_api_t *api = (pi_ram_api_t *)device;
+    int irq = pi_irq_lock();
+    if (api->open_async)
+    {
+        api->open_async(device, event);
+    }
+    else
+    {
+        pi_evt_status_set(event, api->open(device));
+        pi_evt_notify(event);
+    }
+    pi_irq_unlock(irq);
 }
 
 
