@@ -64,13 +64,12 @@ static inline long __pi_libc_semihost(long n, long _a1)
     register long a0 asm("a0") = n;
     register long a1 asm("a1") = _a1;
 
-    // riscv magic values for semihosting
-    asm volatile(".option push;\t\n"
-                ".option norvc;\t\n"
-                "slli    zero,zero,0x1f\t\n"
-                "ebreak\t\n"
-                "srai    zero,zero,0x7\t\n"
-                ".option pop;\t\n"
+    // riscv magic values for semihosting: slli zero,zero,0x1f; ebreak;
+    // srai zero,zero,0x7, as words so that they are never compressed, without
+    // changing the RVC setting
+    asm volatile(".4byte 0x01f01013\n"
+                ".4byte 0x00100073\n"
+                ".4byte 0x40705013\n"
                 : "+r"(a0)
                 : "r"(a1));
 
