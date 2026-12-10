@@ -309,6 +309,9 @@ int pi_cluster_open(pi_device_t *dev)
     //     L2. No core is fetching yet, so the caches start cold and coherent
     //     with whatever the FC has just written.
     *(volatile uint32_t *)CLUSTER_ICACHE_ENABLE = CLUSTER_ICACHE_ENABLE_ALL;
+    // 3b'. Ungate the clock of the cluster DMA (the other fields of the
+    //      register keep their values).
+    *(volatile uint32_t *)CLUSTER_CTRL_CONFIG |= 1u << CLUSTER_CTRL_CONFIG_IDMA_EN_BIT;
 
     // 3c. Set the cluster timer up as the pi_cl_cycle counter: 64-bit
     //     cascaded, stopped and cleared, until pi_cl_cycle_start.
@@ -329,14 +332,14 @@ int pi_cluster_open(pi_device_t *dev)
 
     __pi_cluster_booted = 1;
 
-    for (int i = 0; i < CLUSTER_NB_CORE; i++)
-    {
-        void (*boot)(void) = (i == CLUSTER_CONTROLLER_CORE)
-            ? __pi_cluster_controller_entry
-            : __pi_cluster_worker_entry;
-        *(volatile uint32_t *)CLUSTER_CTRL_BOOTADDR(i) = (uint32_t)(uintptr_t)boot;
-    }
-    *(volatile uint32_t *)CLUSTER_CTRL_FETCH_EN = (1u << CLUSTER_NB_CORE) - 1;
+    // Only the controller is booted from here: it boots the workers itself at
+    // the start of __pi_cluster_controller_entry. The pulp_cluster RTL gives
+    // every core the boot address of core 0 (pulp-platform/pulp_cluster
+    // 634af87, pulp_cluster.sv: boot_addr instead of boot_addr[i]), so the
+    // workers' entry can only be set once the controller has fetched its own.
+    *(volatile uint32_t *)CLUSTER_CTRL_BOOTADDR(CLUSTER_CONTROLLER_CORE) =
+        (uint32_t)(uintptr_t)__pi_cluster_controller_entry;
+    *(volatile uint32_t *)CLUSTER_CTRL_FETCH_EN = 1u << CLUSTER_CONTROLLER_CORE;
 
     return 0;
 }

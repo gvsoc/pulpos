@@ -29,6 +29,21 @@
     //   s2 = FC notify register
     .global __pi_cluster_controller_entry
 __pi_cluster_controller_entry:
+    // Boot the workers (only the controller is booted by the FC, see
+    // pi_cluster_open): the worker entry in every boot address register,
+    // register 0 included since the RTL gives every core that one, then fetch
+    // enable for all. The controller already fetched its entry: a core reads
+    // its boot address only when its fetch is enabled.
+    la    t0, __pi_cluster_worker_entry
+    li    t1, CLUSTER_CTRL_BOOTADDR(0)
+    li    t2, CLUSTER_CTRL_BOOTADDR(CLUSTER_NB_CORE)
+1:  sw    t0, 0(t1)
+    addi  t1, t1, 4
+    bne   t1, t2, 1b
+    li    t0, (1 << CLUSTER_NB_CORE) - 1
+    li    t1, CLUSTER_CTRL_FETCH_EN
+    sw    t0, 0(t1)
+
     li    sp, CLUSTER_L1_END                       // 2 KB controller boot stack
 
 #ifdef CONFIG_STACK_CHECK

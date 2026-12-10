@@ -39,10 +39,17 @@
 // pi_cl_l1_scratch_alloc temporaries from its bottom.
 #define CLUSTER_SCRATCH_TOP        (CLUSTER_L1_END - CLUSTER_BOOT_STACKS_SIZE)
 
-// Cluster control unit (cluster_ctrl_v2).
-#define CLUSTER_CTRL_BASE          0x10200000u
-#define CLUSTER_CTRL_FETCH_EN      (CLUSTER_CTRL_BASE + 0x08u)
-#define CLUSTER_CTRL_BOOTADDR(core) (CLUSTER_CTRL_BASE + 0x40u + 4u * (core))
+// Cluster control unit (cluster_ctrl_v2). No unsigned suffixes: also used
+// from cluster_entry.S.
+#define CLUSTER_CTRL_BASE          0x10200000
+#define CLUSTER_CTRL_FETCH_EN      (CLUSTER_CTRL_BASE + 0x08)
+#define CLUSTER_CTRL_BOOTADDR(core) (CLUSTER_CTRL_BASE + 0x40 + 4 * (core))
+// Cluster configuration register: {idma_en[17], hwpe_sel[15:13],
+// fregfile_dis[12], hwpe_en[11], hci_ctrl[10:0]} (cluster_control_unit with
+// the 8 HWPE select values of pulp_cluster). idma_en ungates the clock of the
+// cluster DMA and resets to 0.
+#define CLUSTER_CTRL_CONFIG        (CLUSTER_CTRL_BASE + 0x18)
+#define CLUSTER_CTRL_CONFIG_IDMA_EN_BIT 17
 
 // Hierarchical instruction cache control unit. The enable register is a mask:
 // bits 0..NB_CORES-1 are the per-core L0 caches and the bit above them the
