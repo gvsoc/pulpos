@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <kernel/xlen.h>
+
 #ifndef LANGUAGE_ASSEMBLY
 
 #include <stdint.h>
@@ -50,7 +52,7 @@ pi_evt_t;
 #endif
 
 // Offsets for assembly code
-#define PI_EVT_T_CALLBACK       (0*4)
-#define PI_EVT_T_NEXT           (1*4)
-#define PI_EVT_T_WAITING_THREAD (2*4)
-#define PI_EVT_T_THREAD         (3*4)
+#define PI_EVT_T_CALLBACK       (0*PI_REGBYTES)
+#define PI_EVT_T_NEXT           (1*PI_REGBYTES)
+#define PI_EVT_T_WAITING_THREAD (2*PI_REGBYTES)
+#define PI_EVT_T_THREAD         (3*PI_REGBYTES)

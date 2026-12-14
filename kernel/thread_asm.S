@@ -33,43 +33,78 @@ __pi_thread_switch:
     //     a0: current thread
     //     a1: next thread
 
-    sw    ra,  0*4(a0)
-    sw    s0,  1*4(a0)
-    sw    s1,  2*4(a0)
-    sw    s2,  3*4(a0)
-    sw    s3,  4*4(a0)
-    sw    s4,  5*4(a0)
-    sw    s5,  6*4(a0)
-    sw    s6,  7*4(a0)
-    sw    s7,  8*4(a0)
-    sw    s8,  9*4(a0)
-    sw    s9, 10*4(a0)
-    sw    s10,11*4(a0)
-    sw    s11,12*4(a0)
-    sw    sp, 13*4(a0)
+#ifdef CONFIG_THREAD_SAVE_FP
+    // The callee-saved FP registers (lp64d), on the stack of the current
+    // thread, popped below from the one of the next thread (a new thread
+    // starts with such a frame, see __pi_thread_init)
+    add   sp, sp, -PI_THREAD_FP_FRAME
+    fsd   fs0,   0*8(sp)
+    fsd   fs1,   1*8(sp)
+    fsd   fs2,   2*8(sp)
+    fsd   fs3,   3*8(sp)
+    fsd   fs4,   4*8(sp)
+    fsd   fs5,   5*8(sp)
+    fsd   fs6,   6*8(sp)
+    fsd   fs7,   7*8(sp)
+    fsd   fs8,   8*8(sp)
+    fsd   fs9,   9*8(sp)
+    fsd   fs10, 10*8(sp)
+    fsd   fs11, 11*8(sp)
+#endif
+
+    PI_REG_S ra, 0*PI_REGBYTES(a0)
+    PI_REG_S s0, 1*PI_REGBYTES(a0)
+    PI_REG_S s1, 2*PI_REGBYTES(a0)
+    PI_REG_S s2, 3*PI_REGBYTES(a0)
+    PI_REG_S s3, 4*PI_REGBYTES(a0)
+    PI_REG_S s4, 5*PI_REGBYTES(a0)
+    PI_REG_S s5, 6*PI_REGBYTES(a0)
+    PI_REG_S s6, 7*PI_REGBYTES(a0)
+    PI_REG_S s7, 8*PI_REGBYTES(a0)
+    PI_REG_S s8, 9*PI_REGBYTES(a0)
+    PI_REG_S s9, 10*PI_REGBYTES(a0)
+    PI_REG_S s10, 11*PI_REGBYTES(a0)
+    PI_REG_S s11, 12*PI_REGBYTES(a0)
+    PI_REG_S sp, 13*PI_REGBYTES(a0)
     csrr  a2, 0x300
     csrr  a3, 0x341
-    sw    a2, 14*4(a0)
-    sw    a3, 15*4(a0)
+    PI_REG_S a2, 14*PI_REGBYTES(a0)
+    PI_REG_S a3, 15*PI_REGBYTES(a0)
 
-    lw    ra,  0*4(a1)
-    lw    s0,  1*4(a1)
-    lw    s1,  2*4(a1)
-    lw    s2,  3*4(a1)
-    lw    s3,  4*4(a1)
-    lw    s4,  5*4(a1)
-    lw    s5,  6*4(a1)
-    lw    s6,  7*4(a1)
-    lw    s7,  8*4(a1)
-    lw    s8,  9*4(a1)
-    lw    s9, 10*4(a1)
-    lw    s10,11*4(a1)
-    lw    s11,12*4(a1)
-    lw    sp, 13*4(a1)
-    lw    a2, 14*4(a1)
-    lw    a3, 15*4(a1)
+    PI_REG_L ra, 0*PI_REGBYTES(a1)
+    PI_REG_L s0, 1*PI_REGBYTES(a1)
+    PI_REG_L s1, 2*PI_REGBYTES(a1)
+    PI_REG_L s2, 3*PI_REGBYTES(a1)
+    PI_REG_L s3, 4*PI_REGBYTES(a1)
+    PI_REG_L s4, 5*PI_REGBYTES(a1)
+    PI_REG_L s5, 6*PI_REGBYTES(a1)
+    PI_REG_L s6, 7*PI_REGBYTES(a1)
+    PI_REG_L s7, 8*PI_REGBYTES(a1)
+    PI_REG_L s8, 9*PI_REGBYTES(a1)
+    PI_REG_L s9, 10*PI_REGBYTES(a1)
+    PI_REG_L s10, 11*PI_REGBYTES(a1)
+    PI_REG_L s11, 12*PI_REGBYTES(a1)
+    PI_REG_L sp, 13*PI_REGBYTES(a1)
+    PI_REG_L a2, 14*PI_REGBYTES(a1)
+    PI_REG_L a3, 15*PI_REGBYTES(a1)
     csrw  0x300, a2
     csrw  0x341, a3
+
+#ifdef CONFIG_THREAD_SAVE_FP
+    fld   fs0,   0*8(sp)
+    fld   fs1,   1*8(sp)
+    fld   fs2,   2*8(sp)
+    fld   fs3,   3*8(sp)
+    fld   fs4,   4*8(sp)
+    fld   fs5,   5*8(sp)
+    fld   fs6,   6*8(sp)
+    fld   fs7,   7*8(sp)
+    fld   fs8,   8*8(sp)
+    fld   fs9,   9*8(sp)
+    fld   fs10, 10*8(sp)
+    fld   fs11, 11*8(sp)
+    add   sp, sp, PI_THREAD_FP_FRAME
+#endif
 
     ret
 

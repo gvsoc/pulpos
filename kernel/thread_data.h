@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <kernel/xlen.h>
+
 #ifndef LANGUAGE_ASSEMBLY
 
 #include <kernel/event_data.h>
@@ -77,28 +79,33 @@ extern PI_CORE_LOCAL pi_thread_t __pi_thread_main;
 #endif
 
 // Offsets for assembly code
-#define PI_THREAD_T_REGS_RA          ( 0*4)
-#define PI_THREAD_T_REGS_S0          ( 1*4)
-#define PI_THREAD_T_REGS_S1          ( 2*4)
-#define PI_THREAD_T_REGS_S2          ( 3*4)
-#define PI_THREAD_T_REGS_S3          ( 4*4)
-#define PI_THREAD_T_REGS_S4          ( 5*4)
-#define PI_THREAD_T_REGS_S5          ( 6*4)
-#define PI_THREAD_T_REGS_S6          ( 7*4)
-#define PI_THREAD_T_REGS_S7          ( 8*4)
-#define PI_THREAD_T_REGS_S8          ( 9*4)
-#define PI_THREAD_T_REGS_S9          (10*4)
-#define PI_THREAD_T_REGS_S10         (11*4)
-#define PI_THREAD_T_REGS_S11         (12*4)
-#define PI_THREAD_T_REGS_SP          (13*4)
-#define PI_THREAD_T_REGS_MSTATUS     (14*4)
-#define PI_THREAD_T_REGS_MEPC        (15*4)
-#define PI_THREAD_T_NEXT             (16*4)
-#define PI_THREAD_T_FIRST_TASK       (17*4)
-#define PI_THREAD_T_LAST_TASK        (18*4)
-#define PI_THREAD_T_STATUS           (19*4)
-#define PI_THREAD_T_EVENT            (20*4)
-#define PI_THREAD_T_FINISHED         (21*4 + 0)
-#define PI_THREAD_T_PRIORITY         (21*4 + 1)
-#define PI_THREAD_T_READY            (21*4 + 2)
-#define PI_THREAD_T_NOT_WAITING      (21*4 + 3)
+// With CONFIG_THREAD_SAVE_FP (an arch whose ABI has callee-saved FP registers,
+// lp64d), the context switch keeps fs0-fs11 on the stack of the thread, in a
+// frame of this size (16-byte aligned)
+#define PI_THREAD_FP_FRAME           (12*8)
+
+#define PI_THREAD_T_REGS_RA          ( 0*PI_REGBYTES)
+#define PI_THREAD_T_REGS_S0          ( 1*PI_REGBYTES)
+#define PI_THREAD_T_REGS_S1          ( 2*PI_REGBYTES)
+#define PI_THREAD_T_REGS_S2          ( 3*PI_REGBYTES)
+#define PI_THREAD_T_REGS_S3          ( 4*PI_REGBYTES)
+#define PI_THREAD_T_REGS_S4          ( 5*PI_REGBYTES)
+#define PI_THREAD_T_REGS_S5          ( 6*PI_REGBYTES)
+#define PI_THREAD_T_REGS_S6          ( 7*PI_REGBYTES)
+#define PI_THREAD_T_REGS_S7          ( 8*PI_REGBYTES)
+#define PI_THREAD_T_REGS_S8          ( 9*PI_REGBYTES)
+#define PI_THREAD_T_REGS_S9          (10*PI_REGBYTES)
+#define PI_THREAD_T_REGS_S10         (11*PI_REGBYTES)
+#define PI_THREAD_T_REGS_S11         (12*PI_REGBYTES)
+#define PI_THREAD_T_REGS_SP          (13*PI_REGBYTES)
+#define PI_THREAD_T_REGS_MSTATUS     (14*PI_REGBYTES)
+#define PI_THREAD_T_REGS_MEPC        (15*PI_REGBYTES)
+#define PI_THREAD_T_NEXT             (16*PI_REGBYTES)
+#define PI_THREAD_T_FIRST_TASK       (17*PI_REGBYTES)
+#define PI_THREAD_T_LAST_TASK        (18*PI_REGBYTES)
+#define PI_THREAD_T_STATUS           (19*PI_REGBYTES)
+#define PI_THREAD_T_EVENT            (20*PI_REGBYTES)
+#define PI_THREAD_T_FINISHED         (21*PI_REGBYTES + 0)
+#define PI_THREAD_T_PRIORITY         (21*PI_REGBYTES + 1)
+#define PI_THREAD_T_READY            (21*PI_REGBYTES + 2)
+#define PI_THREAD_T_NOT_WAITING      (21*PI_REGBYTES + 3)

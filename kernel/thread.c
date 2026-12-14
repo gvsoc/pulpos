@@ -7,6 +7,17 @@
 #include <string.h>
 #include <pmsis/kernel/thread.h>
 #include <kernel/hal.h>
+#include <stddef.h>
+
+// The offsets the assembly uses (thread_data.h, event_data.h), on rv32 and rv64
+_Static_assert(offsetof(pi_thread_t, regs.mepc) == PI_THREAD_T_REGS_MEPC, "thread layout");
+_Static_assert(offsetof(pi_thread_t, next) == PI_THREAD_T_NEXT, "thread layout");
+_Static_assert(offsetof(pi_thread_t, first_task) == PI_THREAD_T_FIRST_TASK, "thread layout");
+_Static_assert(offsetof(pi_thread_t, status) == PI_THREAD_T_STATUS, "thread layout");
+_Static_assert(offsetof(pi_thread_t, event) == PI_THREAD_T_EVENT, "thread layout");
+_Static_assert(offsetof(pi_thread_t, not_waiting) == PI_THREAD_T_NOT_WAITING, "thread layout");
+_Static_assert(offsetof(pi_evt_t, next) == PI_EVT_T_NEXT, "event layout");
+_Static_assert(offsetof(pi_evt_t, thread) == PI_EVT_T_THREAD, "event layout");
 #if defined(__PLATFORM_GVSOC__)
 #if defined(__GVSOC_GUI__) || defined(CONFIG_STACK_CHECK)
 #include <gvsoc.h>
@@ -140,7 +151,17 @@ void pi_thread_exit()
 static void __pi_thread_init(pi_thread_t *thread, void (*entry)(void *), void *arg,
     int priority, void *stack, unsigned int stack_size, pi_evt_t *event)
 {
+#ifdef CONFIG_THREAD_SAVE_FP
+    // The frame of the FP registers which the first switch to it pops (thread_asm.S)
+    thread->regs.sp = (long)stack + stack_size - PI_THREAD_FP_FRAME;
+#else
     thread->regs.sp = (long)stack + stack_size;
+#endif
+#ifdef PI_THREAD_MSTATUS_INIT
+    // The state the arch starts a thread with (its first switch restores it), e.g. the
+    // privilege an mret returns to and the FPU state on a core with user mode and an FPU
+    thread->regs.mstatus = PI_THREAD_MSTATUS_INIT;
+#endif
     thread->regs.ra = (long)__pi_thread_start;
     thread->regs.s0 = (long)entry;
     thread->regs.s1 = (long)arg;

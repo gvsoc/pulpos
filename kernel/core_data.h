@@ -89,6 +89,11 @@ static inline __attribute__((always_inline)) void __pi_kernel_unlock_irq(int irq
 #if defined(PI_CORE_LOCAL_ACCESS)
 #define PI_CORE_LOCAL_LOAD(op, rd, var)         op rd, PI_CORE_LOCAL_ACCESS(var)
 #define PI_CORE_LOCAL_STORE(op, rs, var, tmp)   op rs, PI_CORE_LOCAL_ACCESS(var)
+#elif __riscv_xlen == 64
+// rv64: lui sign-extends, which leaves out the variables above 2 GB (the DRAM of the CVA6
+// boards, at 0x8000_0000): reached relative to the pc (medany)
+#define PI_CORE_LOCAL_LOAD(op, rd, var)         op rd, var
+#define PI_CORE_LOCAL_STORE(op, rs, var, tmp)   op rs, var, tmp
 #else
 #define PI_CORE_LOCAL_LOAD(op, rd, var)         lui rd, %hi(var); op rd, %lo(var)(rd)
 #define PI_CORE_LOCAL_STORE(op, rs, var, tmp)   lui tmp, %hi(var); op rs, %lo(var)(tmp)

@@ -11,6 +11,11 @@
 
 #define PI_LIBC_PUTC_BUFFER_SIZE 128
 
+// The mstatus a thread starts with (kernel/thread.c): an mret (the end of an
+// interrupt which preempted it) returns to M-mode (MPP = 3, the core also having
+// U and S modes), and the FPU is usable (FS = Initial)
+#define PI_THREAD_MSTATUS_INIT 0x3800
+
 // Host I/O and exit go through two registers of the board, the same on the
 // model and on the RTL testbench (see pulpos/cva6.py): a console, written a
 // character at a time, and an end-of-computation register.
