@@ -82,6 +82,10 @@ static inline __attribute__((always_inline)) void __pi_kernel_unlock_irq(int irq
 // rs into it, tmp being a scratch register.
 #if CONFIG_KERNEL_NB_CORES > 1
 #define PI_CORE_LOCAL_ACCESS(var)       %tprel_lo(var)(tp)
+#elif !defined(CONFIG_NO_TINY) && defined(__clang__)
+// The clang assembler has no %tiny: the tiny section is below 0x800 (see the
+// link.ld assertion), so the 12-bit low part of the address is the address.
+#define PI_CORE_LOCAL_ACCESS(var)       %lo(var)(x0)
 #elif !defined(CONFIG_NO_TINY)
 #define PI_CORE_LOCAL_ACCESS(var)       %tiny(var)(x0)
 #endif
