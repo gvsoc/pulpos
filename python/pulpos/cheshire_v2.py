@@ -30,6 +30,10 @@ BOARD = cva6.Cva6Board(
     stack_size=0x4000,
     # Its CLINT, on the 32768 Hz RTC of the testbench
     clint=0x02040000, rtc_freq=32768,
+    # Up to 4 cores (cheshire_v2's soc/nb_cores, the testbench configurations
+    # 4 and 5 of the RTL): with the multicore option, every hart runs main on
+    # a stack of 8 KB
+    max_harts=4, soc_regs=0x03000000, hart_stack_size=0x2000,
 )
 
 

@@ -8,6 +8,7 @@
 
 #include <stdint.h>
 #include <kernel/riscv.h>
+#include <pmsis/chips/cva6/cva6.h>
 
 #define PI_LIBC_PUTC_BUFFER_SIZE 128
 

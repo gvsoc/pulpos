@@ -56,6 +56,12 @@ class Cva6Board:
     # neither events nor threads
     clint: int | None = None
     rtc_freq: int = 0
+    # Several harts (Cheshire): the most harts (a stack each with the multicore
+    # option), the SoC registers (NUM_INT_HARTS, the boot address of the
+    # other harts in SCRATCH[4..5]) and the stack of each hart then
+    max_harts: int = 1
+    soc_regs: int | None = None
+    hart_stack_size: int = 0x2000
 
 
 # The march of the programs using the vector unit (Ara), as the Ara apps
@@ -74,7 +80,6 @@ class Cva6PulposModule(pulpos.PulposModule):
         self.add_define(f'CONFIG_CVA6_BOARD_{board.name.upper()}', '1')
         self.add_define('CONFIG_CYCLE_INC', '<arch/cva6/kernel/cycle.h>')
         self.add_define('CONFIG_IRQ_INC', '<arch/cva6/kernel/irq.h>')
-        self.add_define('CONFIG_STACK_SIZE', hex(board.stack_size))
         self.add_define('CONFIG_CVA6_CONSOLE', f'0x{board.console:x}UL')
         self.add_define('CONFIG_CVA6_CONSOLE_WIDTH', str(board.console_width))
         self.add_define('CONFIG_CVA6_EOC', f'0x{board.eoc:x}UL')
@@ -91,13 +96,29 @@ class Cva6PulposModule(pulpos.PulposModule):
         if target.get_parameter('/platform') == 'rtl':
             self.add_define('CONFIG_PLATFORM_RTL', '1')
 
+        # Several harts: hart 0 starts the other ones before main, which they
+        # all run (crt0.S, hal.c)
+        stack_size = board.stack_size
+        if board.max_harts > 1:
+            multicore = BuildParameter(self, 'multicore', False,
+                'Run main on every hart: hart 0 starts the other ones before main, and '
+                'the program ends once main returned on all of them, with the OR of '
+                'their statuses').value
+            if multicore:
+                stack_size = board.hart_stack_size * board.max_harts
+                self.add_define('CONFIG_CVA6_MULTICORE', '1')
+                self.add_define('CONFIG_CVA6_MAX_HARTS', str(board.max_harts))
+                self.add_define('CONFIG_CVA6_SOC_REGS', f'0x{board.soc_regs:x}UL')
+                self.add_define('CONFIG_CVA6_HART_STACK_SIZE', hex(board.hart_stack_size))
+        self.add_define('CONFIG_STACK_SIZE', hex(stack_size))
+
         BuildParameter(self, 'linker_script', 'link.ld', 'Linker script')
         if self.get_parameter('linker_script'):
             linker_script = self.new_template_file('linker_script', 'link.ld',
                 f'arch/cva6/{self.get_parameter("linker_script")}')
             linker_script.add_parameter('mem_start', f'0x{board.mem_start:x}')
             linker_script.add_parameter('mem_size', f'0x{board.mem_size:x}')
-            linker_script.add_parameter('stack_size', hex(board.stack_size))
+            linker_script.add_parameter('stack_size', hex(stack_size))
             self.add_ldflags([f'-T{linker_script.get_path()}'])
 
         # Vector code only where a program asks for it, with
