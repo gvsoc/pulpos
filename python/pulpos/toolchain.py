@@ -284,6 +284,13 @@ class RiscvLlvmToolchain(_LlvmToolchain):
     def _get_objdump_tool(self) -> str:
         return 'llvm-objdump'
 
+    def _get_disas_command(self, binary: str) -> str:
+        # llvm-objdump always shows the encodings and has neither -w nor
+        # --show-raw-insn (it rejects them), as in the GAP SDK
+        objdump = self._get_toolchain_command(self._get_objdump_tool())
+
+        return f'{objdump} -d -h -S -t {binary}'
+
     def _get_size_tool(self) -> str:
         return 'llvm-size'
 

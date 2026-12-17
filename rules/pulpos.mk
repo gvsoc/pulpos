@@ -21,6 +21,21 @@
 # two toolchains, 'make toolchain=gcc|llvm' picks one.  'make gui=1 run' opens
 # the simulation in the GVSoC GUI; run_options=<opts> passes extra gvrun
 # options.
+#
+# Goals:
+#
+#     make / make build   build the application
+#     make all            build, and on the board platform flash it
+#     make flash          build and upload the flash contents
+#     make exec           build and execute, without writing the flashes
+#     make run            build and execute; on the board platform, flash first
+#     make disdump        build and dump the disassembly (<app>.s) and the size
+#                         report (<app>.size) next to the binary, as the GAP
+#                         SDK (dump_dis and dump_size for one of them)
+#
+# On the board platform (platform=board) the binary is loaded through JTAG, so
+# 'make exec' runs it as it is now, leaving the flashes as the last 'make
+# flash' wrote them.
 
 _PULPOS_RULES_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 include $(_PULPOS_RULES_DIR)pulpos_target.mk
@@ -50,6 +65,22 @@ $(HW_OS_CONFIG_PREFIX)_TOOLCHAIN := $(PULPOS_TOOLCHAIN)
 endif
 endif
 
+# Same for the standard output, on the targets having a choice: 'make io=host'
+# (semihosting, through the simulator or the debugger) or 'io=uart' (a UART of
+# the board, which works with no debugger), then PULPOS_IO.
+PULPOS_IO := $(or $(io),$(PULPOS_IO))
+ifneq ($(PULPOS_IO),)
+ifeq ($(filter host uart,$(PULPOS_IO)),)
+$(error Unknown io '$(PULPOS_IO)', host or uart)
+endif
+ifeq ($(PULPOS_IO)-$(filter board,$(PULPOS_PLATFORM)),uart-)
+$(error io=uart needs platform=board: GVSoC has no UART model)
+endif
+ifneq ($(HW_OS_CONFIG_PREFIX),)
+$(HW_OS_CONFIG_PREFIX)_IO := $(PULPOS_IO)
+endif
+endif
+
 # Application name → build target (bin/<APP>.elf).
 APP ?= app
 APP_BUILD_TARGET := $(APP)
@@ -62,6 +93,23 @@ ifneq ($(build),)
 BUILD_DIR := $(build)
 endif
 BUILD_DIR ?= build
+
+# The objects depend on the platform, toolchain and io they are built for,
+# which make does not see: when one of them changes since the last build in
+# this directory, its objects, libraries and binaries are removed first, so
+# that nothing built for the previous one is linked.
+_PULPOS_BUILD_CONFIG := platform=$(PULPOS_PLATFORM) toolchain=$(PULPOS_TOOLCHAIN) io=$(PULPOS_IO)
+_PULPOS_BUILD_STAMP := $(BUILD_DIR)/pulpos_build_config
+ifeq ($(filter clean,$(MAKECMDGOALS)),)
+_PULPOS_LAST_BUILD_CONFIG := $(if $(wildcard $(_PULPOS_BUILD_STAMP)),$(shell cat $(_PULPOS_BUILD_STAMP)))
+ifneq ($(_PULPOS_LAST_BUILD_CONFIG),$(_PULPOS_BUILD_CONFIG))
+ifneq ($(_PULPOS_LAST_BUILD_CONFIG),)
+$(info Build configuration changed ($(_PULPOS_LAST_BUILD_CONFIG) -> $(_PULPOS_BUILD_CONFIG)), rebuilding)
+_ := $(shell rm -rf $(BUILD_DIR)/obj $(BUILD_DIR)/lib $(BUILD_DIR)/bin)
+endif
+_ := $(shell mkdir -p $(BUILD_DIR) && echo '$(_PULPOS_BUILD_CONFIG)' > $(_PULPOS_BUILD_STAMP))
+endif
+endif
 
 # os_top seeds APP_CFLAGS/APP_DEFINES/APP_INCLUDES/APP_LDFLAGS with ':=',
 # which would clobber values set above; snapshot and re-append after.
@@ -107,8 +155,68 @@ PMSIS_RUN_OPTIONS += --gui
 endif
 PMSIS_RUN_OPTIONS += $(APP_RUN_OPTIONS) $(run_options)
 
+# The board platform has its own run goal (flash, then execute), the generated
+# one is kept under another name.
+ifeq ($(PULPOS_PLATFORM),board)
+PMSIS_RUN_TARGET := _pulpos_generated_run
+endif
+
 .DEFAULT_GOAL := $(APP_BUILD_TARGET)
-.PHONY: all build
-all build: $(APP_BUILD_TARGET)
+.PHONY: all build flash exec disdump dump_dis dump_size
+build: $(APP_BUILD_TARGET)
 
 include $(BFORGE_OS_BOTTOM)
+
+# gvrun command line of the run goals, the one of the generated run goal. The
+# commands to execute come after it.
+PULPOS_GVRUN = gvrun --platform=$(PMSIS_RUN_PLATFORM) \
+    $(if $(PMSIS_RUN_TARGET_NAME),--target $(PMSIS_RUN_TARGET_NAME),) \
+    $(foreach p,$(PMSIS_RUN_MODEL_DIRS),--model-dir $(p)) \
+    $(foreach p,$(PMSIS_RUN_TARGET_DIRS),--target-dir $(p)) \
+    $(foreach p,$(PMSIS_RUN_PARAMS),--parameter $(p)) $(PMSIS_RUN_OPTIONS)
+
+flash: $(APP_BUILD_TARGET)
+	$(PMSIS_Q)$(PULPOS_GVRUN) flash
+
+# Disassembly and size report of the binary, as the GAP SDK (and the gvrun
+# dump-asm command): objdump, then size and the symbols sorted by size. The
+# tools are the ones of the toolchain the binary is built with, found next to
+# its archiver (riscv32-unknown-elf-ar or llvm-ar). llvm-objdump always shows
+# the encodings and has neither -w nor --show-raw-insn.
+PULPOS_TOOL_PREFIX = $(patsubst %ar,%,$(TARGET_AR))
+PULPOS_OBJDUMP = $(PULPOS_TOOL_PREFIX)objdump
+PULPOS_SIZE = $(PULPOS_TOOL_PREFIX)size
+PULPOS_NM = $(PULPOS_TOOL_PREFIX)nm
+PULPOS_OBJDUMP_OPT = -d -h -S -t $(if $(filter %llvm-,$(PULPOS_TOOL_PREFIX)),,-w --show-raw-insn)
+PULPOS_DUMP_BASE = $(basename $(PMSIS_RUN_EXE))
+
+dump_dis: $(APP_BUILD_TARGET)
+	$(if $(PMSIS_Q),@echo "OBJDUMP $(notdir $(PULPOS_DUMP_BASE)).s",@true)
+	$(PMSIS_Q)$(PULPOS_OBJDUMP) $(PULPOS_OBJDUMP_OPT) $(PMSIS_RUN_EXE) > $(PULPOS_DUMP_BASE).s
+
+dump_size: $(APP_BUILD_TARGET)
+	$(if $(PMSIS_Q),@echo "SIZE $(notdir $(PULPOS_DUMP_BASE)).size",@true)
+	$(PMSIS_Q)$(PULPOS_SIZE) -B -x --common $(PMSIS_RUN_EXE) > $(PULPOS_DUMP_BASE).size
+	$(PMSIS_Q)$(PULPOS_NM) -a -A -l -S --size-sort --special-syms $(PMSIS_RUN_EXE) >> $(PULPOS_DUMP_BASE).size
+
+disdump: dump_dis dump_size
+
+ifeq ($(PULPOS_PLATFORM),board)
+
+.PHONY: run
+all: flash
+
+exec: $(APP_BUILD_TARGET)
+	$(PMSIS_Q)$(PULPOS_GVRUN) --board-flash never run
+
+# One gvrun for both, so that the images are generated once
+run: $(APP_BUILD_TARGET)
+	$(PMSIS_Q)$(PULPOS_GVRUN) --board-flash never flash run
+
+else
+
+all: $(APP_BUILD_TARGET)
+
+exec: $(PMSIS_RUN_TARGET)
+
+endif
